@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import './assets/main.css'
 import './assets/files.css'
+import './assets/theme.css'
 import 'highlight.js/styles/atom-one-dark.css'
 import App from './App.vue'
 
