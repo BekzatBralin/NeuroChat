@@ -21,12 +21,14 @@
     --text-2:        #a1a1ad;
     --text-3:        #6b6b78;
 
-    --accent:        #8b7cff;
-    --accent-2:      #c06cff;
-    --accent-rgb:    139, 124, 255;
-    --accent-dim:    rgba(139, 124, 255, 0.14);
-    --accent-glow:   rgba(139, 124, 255, 0.35);
-    --flash:         #8b7cff;
+    /* Акцент берётся из цвета выбранной модели (modelTheme.js),
+       фиолетовый — запасной вариант */
+    --accent:        var(--m-a, #8b7cff);
+    --accent-2:      var(--m-b, #c06cff);
+    --accent-rgb:    var(--m-rgb, 139, 124, 255);
+    --accent-dim:    rgba(var(--accent-rgb), 0.14);
+    --accent-glow:   rgba(var(--accent-rgb), 0.35);
+    --flash:         var(--accent);
     --danger:        #ff5a6a;
 
     /* алиасы, которые где-то используются, но не были объявлены */
@@ -52,11 +54,11 @@
 }
 
 body.light-theme {
-    --bg:            #f6f6f9;
+    --bg:            #ffffff;
     --bg-1:          #ffffff;
     --bg-2:          #ffffff;
-    --bg-3:          #f0f0f5;
-    --bg-4:          #e7e7ee;
+    --bg-3:          #f2f2f6;
+    --bg-4:          #e8e8ef;
     --border:        rgba(15, 15, 40, 0.08);
     --border-2:      rgba(15, 15, 40, 0.14);
     --text:          #16161d;
@@ -64,12 +66,12 @@ body.light-theme {
     --text-2:        #55556a;
     --text-3:        #8e8ea0;
 
-    --accent:        #6d5cf6;
-    --accent-2:      #a24cf0;
-    --accent-rgb:    109, 92, 246;
-    --accent-dim:    rgba(109, 92, 246, 0.10);
-    --accent-glow:   rgba(109, 92, 246, 0.25);
-    --flash:         #6d5cf6;
+    --accent:        var(--m-a-l, #6d5cf6);
+    --accent-2:      var(--m-b-l, #a24cf0);
+    --accent-rgb:    var(--m-rgb-l, 109, 92, 246);
+    --accent-dim:    rgba(var(--accent-rgb), 0.10);
+    --accent-glow:   rgba(var(--accent-rgb), 0.22);
+    --flash:         var(--accent);
 
     --shadow-sm:  0 1px 2px rgba(20, 20, 50, 0.06);
     --shadow-md:  0 8px 24px rgba(20, 20, 50, 0.08);
@@ -89,13 +91,25 @@ html, body {
 
 ::selection { background: rgba(var(--accent-rgb), 0.35); }
 
+/* Плавная смена цвета акцента при переключении модели */
+@property --accent   { syntax: '<color>'; inherits: true; initial-value: #8b7cff; }
+@property --accent-2 { syntax: '<color>'; inherits: true; initial-value: #c06cff; }
+html, body { transition: --accent 0.6s var(--ease), --accent-2 0.6s var(--ease); }
+
 /* Тонкие скроллбары везде */
 * { scrollbar-width: thin; scrollbar-color: var(--border-2) transparent; }
 
 /* ── ФОН ОСНОВНОЙ ОБЛАСТИ: мягкое свечение ───────── */
 body:not(.focus-mode) .app:not(.global-bg) .main {
     background:
-        radial-gradient(900px 420px at 50% -120px, rgba(var(--accent-rgb), 0.10), transparent 70%),
+        radial-gradient(700px 380px at 30% -140px, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
+        radial-gradient(700px 380px at 75% -140px, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 70%),
+        var(--bg);
+}
+body.light-theme:not(.focus-mode) .app:not(.global-bg) .main {
+    background:
+        radial-gradient(700px 320px at 30% -160px, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
+        radial-gradient(700px 320px at 75% -160px, color-mix(in srgb, var(--accent-2) 6%, transparent), transparent 70%),
         var(--bg);
 }
 .main { position: relative; }
@@ -107,7 +121,7 @@ body:not(.focus-mode) .app:not(.global-bg) .main {
     background: var(--bg-1);
     border-right: 1px solid var(--border);
 }
-body.light-theme .sidebar { background: #fbfbfd; }
+body.light-theme .sidebar { background: #f6f6f9; border-right-color: rgba(15, 15, 40, 0.06); }
 
 .sidebar-header {
     border-bottom: none;
@@ -455,8 +469,10 @@ body.light-theme .sidebar-user { box-shadow: var(--shadow-sm); }
     max-width: 78%;
     padding: 11px 16px;
     color: var(--text);
-    background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(var(--accent-rgb), 0.12));
-    border: 1px solid rgba(var(--accent-rgb), 0.25);
+    background: linear-gradient(135deg,
+        color-mix(in srgb, var(--accent) 26%, transparent),
+        color-mix(in srgb, var(--accent-2) 18%, transparent));
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
     border-radius: 20px 20px 6px 20px;
     box-shadow: var(--shadow-sm);
 }
@@ -845,6 +861,13 @@ body.light-theme .input-row { background: #fff; }
     transition: transform 0.15s var(--ease), filter 0.15s, opacity 0.15s;
 }
 .btn-send:not(:disabled):hover { filter: brightness(1.1); transform: translateY(-1px); }
+/* Кнопка отправки — тот же градиент модели (перебивает mode-* из main.css) */
+body .input-row .btn-send:not(.btn-stop),
+body .input-row .btn-send:not(.btn-stop):hover {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    box-shadow: 0 4px 14px var(--accent-glow);
+}
 .btn-send:disabled { opacity: 0.3; box-shadow: none; }
 .btn-send.btn-stop {
     background: var(--text);
@@ -1116,4 +1139,44 @@ body.focus-mode .message-row.assistant .bubble {
     .btn-scroll-down { bottom: 130px; }
 
     .model-label-text { display: inline; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+
+/* ══════════════════════════════════════════════════
+   СВЕТЛАЯ ТЕМА — доводка
+   В main.css тени и затемнения рассчитаны на тёмный фон,
+   на белом они выглядят грязно. Здесь всё мягче.
+   ══════════════════════════════════════════════════ */
+body.light-theme .model-dropdown,
+body.light-theme .tools-dropdown,
+body.light-theme .history-item-dropdown,
+body.light-theme .chat-dropdown-portal,
+body.light-theme .project-select-dialog,
+body.light-theme .update-banner-content {
+    box-shadow: 0 10px 30px rgba(20, 20, 50, 0.12), 0 1px 3px rgba(20, 20, 50, 0.06);
+}
+body.light-theme .sidebar-overlay,
+body.light-theme .project-select-overlay,
+body.light-theme .update-banner,
+body.light-theme .ham-warning-overlay {
+    background: rgba(30, 30, 60, 0.25);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+body.light-theme .btn-scroll-down { box-shadow: var(--shadow-md); }
+body.light-theme .code-panel { box-shadow: -8px 0 32px rgba(20, 20, 50, 0.1); }
+body.light-theme .input-row {
+    border-color: rgba(15, 15, 40, 0.1);
+    box-shadow: 0 6px 24px rgba(20, 20, 50, 0.07), 0 1px 2px rgba(20, 20, 50, 0.05);
+}
+body.light-theme .history-item:hover { background: rgba(15, 15, 40, 0.045); }
+body.light-theme .history-item.active { background: rgba(var(--accent-rgb), 0.09); }
+body.light-theme .sidebar-user { background: #fff; }
+body.light-theme .bubble code:not(pre code) {
+    background: rgba(var(--accent-rgb), 0.08);
+    border-color: rgba(var(--accent-rgb), 0.16);
+}
+body.light-theme .bubble table th { background: #f6f6f9; }
+@media (max-width: 640px) {
+    body.light-theme .sidebar { box-shadow: 8px 0 40px rgba(20, 20, 50, 0.18); }
 }
