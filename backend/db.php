@@ -534,6 +534,17 @@ function logUsage(int $userId, string $model, int $inputTokens = 0, int $outputT
     }
 }
 
+/** Стоимость функции (agent, tts, stt) из таблицы models; 0, если лимит выключен. */
+function getFeatureEnergy(string $key): int {
+    $stmt = getDB()->prepare('SELECT base_energy FROM models WHERE key_name = ? AND is_active = 1');
+    $stmt->execute([$key]);
+    return max(0, (int)$stmt->fetchColumn());
+}
+
+function hasEnergy(array $user, int $cost): bool {
+    return $cost <= 0 || $user['role'] === 'admin' || (int)($user['energy'] ?? 0) >= $cost;
+}
+
 // ── CHATS ─────────────────────────────────────────────────────────────────────
 
 function getChatList(int $userId): array {
@@ -592,7 +603,7 @@ function getMessages(string $uid, int $userId): array {
     $chat = getChatByUid($uid, $userId);
     if (!$chat) return [];
     $stmt = getDB()->prepare(
-        'SELECT role, content, image_path, cache as cacheType FROM messages WHERE chat_id = ? ORDER BY created_at ASC'
+        'SELECT role, content, image_path, cache as cacheType FROM messages WHERE chat_id = ? ORDER BY created_at ASC, id ASC'
     );
     $stmt->execute([$chat['id']]);
     $msgs = $stmt->fetchAll();
@@ -874,6 +885,15 @@ function saveUserMode(int $userId, int $slot, string $name, string $prompt): voi
     getDB()->prepare('INSERT INTO user_modes (user_id, slot, name, prompt) VALUES (?,?,?,?)
                       ON DUPLICATE KEY UPDATE name=?, prompt=?')
            ->execute([$userId, $slot, $name, $prompt, $name, $prompt]);
+}
+
+/** Добавляет в запрос промпт выбранного режима (слот 1–3). */
+function injectModeIntoMessages(array $messages, int $userId, mixed $slot): array {
+    $slot = is_numeric($slot) ? (int)$slot : 0;
+    if ($slot < 1 || $slot > 3) return $messages;
+    $prompt = trim(getUserModes($userId)[$slot]['prompt'] ?? '');
+    if ($prompt !== '') array_unshift($messages, ['role' => 'system', 'content' => $prompt]);
+    return $messages;
 }
 
 function resetUserMode(int $userId, int $slot): void {

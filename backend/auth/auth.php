@@ -59,6 +59,13 @@ if ($action === 'native_login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // Токен должен быть выдан именно NeuroChat, иначе чужое приложение
+    // сможет войти под нашим пользователем со своим токеном Google.
+    if (!GOOGLE_CLIENT_ID || ($tokenInfo['aud'] ?? '') !== GOOGLE_CLIENT_ID) {
+        echo json_encode(['ok' => false, 'error' => 'Invalid token audience']);
+        exit;
+    }
+
     $googleUser = [
         'id'      => $tokenInfo['sub'],
         'email'   => $tokenInfo['email'] ?? '',

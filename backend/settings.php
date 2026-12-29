@@ -38,7 +38,14 @@ function env(string $key, mixed $default = null): mixed {
     return $val !== false ? $val : $default;
 }
 
-define('JWT_SECRET', env('JWT_SECRET', 'neurochat_super_secret_fallback_key_2026'));
+$_jwtSecret = (string) env('JWT_SECRET', '');
+if (strlen($_jwtSecret) < 32) {
+    error_log('NeuroChat: JWT_SECRET is missing or too short in .env');
+    http_response_code(500);
+    exit('Server misconfigured');
+}
+define('JWT_SECRET', $_jwtSecret);
+unset($_jwtSecret);
 
 define('BANNER_SHOW',  true);
 define('BANNER_TITLE', 'NeuroChat 3.0');

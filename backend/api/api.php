@@ -107,6 +107,10 @@ if (!empty($userVars) && isset($body['messages']) && is_array($body['messages'])
 
 // Внедрение скиллов
 $body['messages'] = injectSkillsIntoMessages($body['messages'] ?? [], $userId, $chatUid);
+
+// Режим пользователя (Кодер, Тестер и т.д.)
+$body['messages'] = injectModeIntoMessages($body['messages'], $userId, $body['mode'] ?? 0);
+unset($body['mode']);
 $body['messages'] = attachPhotosToGatewayMessages($body['messages'], $userId, $visionEnabled);
 
 // Проксируем на общий шлюз

@@ -50,8 +50,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['id'])) {
     }
     
     curl_setopt_array($ch, $curlOptions);
-    curl_exec($ch);
+    $ok = curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
+    if ($ok && $httpCode === 200) {
+        logUsage((int)$currentUser['id'], 'tts', 0, 0, getFeatureEnergy('tts'));
+    }
     exit;
 }
 
@@ -62,6 +66,12 @@ $body = json_decode($rawBody, true) ?? [];
 
 if (empty($body['text'])) {
     echo json_encode(['error' => 'No text provided']);
+    exit;
+}
+
+$ttsEnergy = getFeatureEnergy('tts');
+if (!hasEnergy($currentUser, $ttsEnergy)) {
+    echo json_encode(['error' => "Недостаточно энергии для озвучки. Требуется {$ttsEnergy}⚡."], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

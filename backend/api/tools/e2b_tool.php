@@ -7,7 +7,10 @@ function call_run_python($args) {
     $code = $args['code'];
     $code_b64 = base64_encode($code);
     
-    $apiKey = 'e2b_16a20a729ff3e0f26f2401dd201df1713cf03f00';
+    $apiKey = (string) env('E2B_API_KEY', '');
+    if ($apiKey === '') {
+        return "Ошибка: E2B_API_KEY не задан в .env.";
+    }
     $bridgePath = __DIR__ . '/e2b_bridge.py';
     
     // Set API key for the process and call Python

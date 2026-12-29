@@ -1,6 +1,8 @@
 <?php
 // stream.php — SSE-прокси на общий шлюз + полная логика сохранения
 set_time_limit(300);
+// «Стоп» или закрытая вкладка: не обрываем скрипт, а сохраняем то, что успело прийти
+ignore_user_abort(true);
 ini_set('display_errors', 0);
 require_once __DIR__ . '/../settings.php';
 require_once PATHS['auth_guard'];
@@ -55,16 +57,7 @@ try {
 }
 
 $baseEnergy = (int)$dbModel['base_energy'];
-$agentEnergy = 0;
-
-if ($isAgent) {
-    $stmtAgent = getDB()->prepare("SELECT base_energy FROM models WHERE key_name = 'agent' AND is_active = 1");
-    $stmtAgent->execute();
-    $agentModel = $stmtAgent->fetch();
-    if ($agentModel) {
-        $agentEnergy = (int)$agentModel['base_energy'];
-    }
-}
+$agentEnergy = $isAgent ? getFeatureEnergy('agent') : 0;
 $totalEnergy = $baseEnergy + $agentEnergy;
 $userEnergy = (int)($currentUser['energy'] ?? 0);
 
@@ -128,6 +121,10 @@ if (!empty($userVars) && isset($body['messages']) && is_array($body['messages'])
 
 // Внедрение скиллов
 $body['messages'] = injectSkillsIntoMessages($body['messages'] ?? [], $userId, $chatUid);
+
+// Режим пользователя (Кодер, Тестер и т.д.)
+$body['messages'] = injectModeIntoMessages($body['messages'], $userId, $body['mode'] ?? 0);
+unset($body['mode']);
 
 // Подменяем модель на актуальную из настроек базы данных
 if (!empty($dbModel['backend_model'])) {
@@ -256,8 +253,11 @@ $maxIterations = 5;
     $finalOutTokens = 0;
     $finalCostEnergy = 0;
     $globalFullReply = '';
+    $gatewayError = null;
 
-    while ($iteration < $maxIterations) {
+    $lastPing = microtime(true);
+
+    while ($iteration < $maxIterations && !connection_aborted()) {
         $iteration++;
         $fullReply = '';
         $inTokens  = 0;
@@ -279,7 +279,17 @@ $maxIterations = 5;
                 'X-User-ID: ' . $userId,
             ],
             CURLOPT_TIMEOUT    => 300,
-            CURLOPT_WRITEFUNCTION => function ($ch, $data) use (&$sseBuffer, &$fullReply, &$inTokens, &$outTokens, &$cacheType, &$toolCallsFromGateway) {
+            // PHP замечает уход клиента только при отправке, поэтому раз в секунду шлём SSE-комментарий
+            CURLOPT_NOPROGRESS => false,
+            CURLOPT_PROGRESSFUNCTION => function () use (&$lastPing) {
+                if (microtime(true) - $lastPing >= 1) {
+                    $lastPing = microtime(true);
+                    echo ": ping\n\n";
+                    flush();
+                }
+                return connection_aborted() ? 1 : 0;
+            },
+            CURLOPT_WRITEFUNCTION => function ($ch, $data) use (&$sseBuffer, &$fullReply, &$inTokens, &$outTokens, &$cacheType, &$toolCallsFromGateway, &$gatewayError) {
                 $sseBuffer .= $data;
                 $lines = explode("\n", $sseBuffer);
                 $sseBuffer = array_pop($lines);
@@ -299,6 +309,10 @@ $maxIterations = 5;
                         flush();
                     }
                     
+                    if (!empty($json['error']) || !empty($json['http_error'])) {
+                        $gatewayError = $json;
+                    }
+
                     if (!empty($json['tool_calls'])) {
                         $toolCallsFromGateway = $json['tool_calls'];
                     }
@@ -311,7 +325,7 @@ $maxIterations = 5;
                         }
                     }
                 }
-                return strlen($data);
+                return connection_aborted() ? 0 : strlen($data);
             }
         ];
 
@@ -324,15 +338,16 @@ $maxIterations = 5;
 
         curl_setopt_array($ch, $curlOptions);
         $ok = curl_exec($ch);
+        $globalFullReply .= $fullReply;
         if (!$ok) {
             $err = curl_error($ch);
-            echo "data: " . json_encode(['error' => 'Gateway error: ' . $err]) . "\n\n";
-            flush();
+            $gatewayError = ['error' => 'Gateway error: ' . $err];
             break;
         }
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
+        if ($httpCode >= 400 && !$gatewayError) $gatewayError = ['http_error' => $httpCode];
         
-        $globalFullReply .= $fullReply;
         $finalInTokens += $inTokens;
         $finalOutTokens += $outTokens;
         
@@ -455,6 +470,7 @@ $maxIterations = 5;
             unset($tcRef);
             
             foreach ($toolCallsFromGateway as $tc) {
+                if (connection_aborted()) break;
                 $toolId = $tc['id'] ?? uniqid('call_');
                 $toolName = $tc['name'] ?? '';
                 
@@ -523,8 +539,21 @@ $maxIterations = 5;
         saveMessage($chatUid, $userId, 'assistant', $globalFullReply, null, empty($cacheType) ? 0 : 1);
     }
     
-    // Списываем энергию
-    if ($baseEnergy > 0) {
-        $finalCostEnergy += $baseEnergy; 
+    // Ответа нет — показываем ошибку и не берём энергию
+    if (trim($globalFullReply) === '') {
+        if (!empty($gatewayError['http_error'])) {
+            $errorEvent = ['http_error' => (int)$gatewayError['http_error']];
+        } else {
+            $err = $gatewayError['error'] ?? 'Модель вернула пустой ответ. Попробуй ещё раз.';
+            $errorEvent = ['error' => is_string($err) ? $err : ($err['message'] ?? 'Ошибка шлюза')];
+        }
+        echo "data: " . json_encode($errorEvent, JSON_UNESCAPED_UNICODE) . "\n\n";
+        flush();
+        exit;
     }
+
+    // Списываем энергию: модель + агент-режим
+    $finalCostEnergy += $baseEnergy + $agentEnergy;
     logUsage($userId, $modelKey, $finalInTokens, $finalOutTokens, $finalCostEnergy);
+    echo "data: " . json_encode(['done' => true, 'cache_type' => $cacheType], JSON_UNESCAPED_UNICODE) . "\n\n";
+    flush();

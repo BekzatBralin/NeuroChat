@@ -25,6 +25,13 @@ if ($file['error'] !== UPLOAD_ERR_OK) {
     exit;
 }
 
+$sttEnergy = getFeatureEnergy('stt');
+if (!hasEnergy($currentUser, $sttEnergy)) {
+    http_response_code(402);
+    echo json_encode(['error' => "Недостаточно энергии для голосового ввода. Требуется {$sttEnergy}⚡."], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 $tmpFilePath = $file['tmp_name'];
 $fileName = $file['name'];
 $fileType = $file['type'];
@@ -94,6 +101,10 @@ if ($decoded && isset($decoded['text'])) {
         $decoded['text'] = '';
         $response = json_encode($decoded, JSON_UNESCAPED_UNICODE);
     }
+}
+
+if (!empty($decoded['text'])) {
+    logUsage((int)$currentUser['id'], 'stt', 0, 0, $sttEnergy);
 }
 
 echo $response;
