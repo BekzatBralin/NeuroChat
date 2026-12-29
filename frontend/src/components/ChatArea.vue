@@ -226,6 +226,7 @@ async function playTtsMsg(idx, text) {
 
   // Clean text before sending to TTS
   let cleanText = text.replace(/<think>[\s\S]*?<\/think>/gi, ''); // remove think blocks
+  cleanText = cleanText.replace(/<tool_use>[\s\S]*?<\/tool_use>/gi, ''); // remove tool calls
   cleanText = cleanText.replace(/```[\s\S]*?```/g, ''); // remove code blocks
   cleanText = cleanText.replace(/!\[.*?\]\(.*?\)/g, ''); // remove images
   cleanText = cleanText.replace(/\[(.*?)\]\(.*?\)/g, '$1'); // remove links but keep text

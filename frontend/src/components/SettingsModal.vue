@@ -249,10 +249,9 @@
           </template>
         </div>
 
-        <!--
-        <div class="section">
+        <div v-if="MODES_ENABLED" class="section">
           <div class="section-title">Кастомные системные промпты</div>
-          <div class="form-hint" style="margin-bottom: 12px;">Вы можете настроить 3 быстрых режима (1, 2, 3), которые появляются при вводе команды /mode.</div>
+          <div class="form-hint" style="margin-bottom: 12px;">Три режима ответа. Выбрать режим можно в чате: «Инструменты» → «Режим ответа».</div>
           
           <div v-for="slot in 3" :key="slot" style="margin-bottom: 24px; border-bottom: 1px dashed var(--border); padding-bottom: 16px;">
             <form @submit.prevent="saveMode(slot)">
@@ -261,12 +260,11 @@
               <textarea class="form-input" v-model="modes[slot].prompt" placeholder="Системный промпт (Ты опытный переводчик...)" rows="3" style="resize:vertical;"></textarea>
               <div style="display: flex; gap: 8px;">
                 <button type="submit" class="btn-save">Сохранить</button>
-                <button type="button" class="btn-save" style="background:transparent; border-color:var(--border-2); color:var(--text-3);" @click="resetMode(slot)">Очистить</button>
+                <button type="button" class="btn-save" style="background:transparent; border-color:var(--border-2); color:var(--text-3);" @click="resetMode(slot)">Сбросить</button>
               </div>
             </form>
           </div>
         </div>
-        -->
 
         <!-- Управление данными -->
         <div class="section">
@@ -376,7 +374,8 @@
 import { ref, onMounted, computed } from 'vue';
 import ConfirmModal from './ConfirmModal.vue';
 import NotificationLogsModal from './NotificationLogsModal.vue';
-import { addToast } from '../services/config.js';
+import { addToast, MODES_ENABLED } from '../services/config.js';
+import { fetchUserModes } from '../services/api.js';
 
 const props = defineProps({
   chats: { type: Array, default: () => [] }
@@ -475,6 +474,7 @@ async function loadData(isBackground = false) {
       userVars.value = result.userVars;
       userSkills.value = result.userSkills || [];
       csrfToken.value = result.csrf_token;
+      if (!isBackground && result.userModes) modes.value = { ...modes.value, ...result.userModes };
       
       formData.value.nickname = user.value.nickname || '';
       formData.value.notifications = user.value.notifications !== undefined ? user.value.notifications : 1;
@@ -508,14 +508,20 @@ async function saveFocusBg() {
   if (res) emit('user-updated');
 }
 
-async function saveModes() {
-  const mds = Object.keys(modes.value).map(k => ({
-    mode: parseInt(k),
-    name: modes.value[k].name,
-    prompt: modes.value[k].prompt
-  }));
-  const res = await apiCall({ action: 'modes_save', modes: mds });
-  if (res) loadData(true);
+async function saveMode(slot) {
+  const { name, prompt } = modes.value[slot];
+  await apiCall({ action: 'mode_save', slot, mode_name: name, mode_prompt: prompt });
+}
+
+async function resetMode(slot) {
+  const res = await apiCall({ action: 'mode_reset', slot });
+  if (res) loadModes();
+}
+
+async function loadModes() {
+  try {
+    modes.value = { ...modes.value, ...(await fetchUserModes()) };
+  } catch {}
 }
 
 async function doResetFocusBg() {

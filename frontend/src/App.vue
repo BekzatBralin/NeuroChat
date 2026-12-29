@@ -359,7 +359,8 @@ const modelIndicatorText = computed(() => MODELS[state.model]?.indicatorText || 
 // ── Helpers ───────────────────────────────────────
 function isVideo(url) {
   if (!url) return false;
-  return url.match(/\.(mp4|webm|ogg)$/i) !== null;
+  // К адресу добавляется ?v=…, поэтому смотрим и на параметры
+  return /\.(mp4|webm|ogg|ogv)(?:[?#]|$)/i.test(url);
 }
 
 async function reloadUser() {
@@ -439,7 +440,7 @@ function toggleTheme() {
 }
 
 // ── New Chat ─────────────────────────────────────
-function newChat(temp = false) {
+function newChat(temp = false, updateUrl = true) {
   state.chatId = generateId();
   state.oldChatId = null;
   state.messages = [];
@@ -450,14 +451,14 @@ function newChat(temp = false) {
   messageText.value = '';
 
   chatTitle.value = temp ? '⊘ Временный чат' : 'Новый чат';
-  setUrl(null);
+  if (updateUrl) setUrl(null);
   loadHistory();
 
   if (window.innerWidth <= 768) sidebarOpen.value = false;
   nextTick(() => messageInputRef.value?.focus());
 }
 
-async function onSelectChat(uid) {
+async function onSelectChat(uid, updateUrl = true) {
   if (state.chatId === uid) return;
   if (sidebarOpen.value && window.innerWidth <= 768) sidebarOpen.value = false;
   closeCodePanel();
@@ -475,7 +476,7 @@ async function onSelectChat(uid) {
     const chatMeta = historyChats.value.find(c => c.uid === uid);
     chatTitle.value = chatMeta?.title || 'Чат';
     state.model = chatMeta?.model || localStorage.getItem('selectedModel') || 'rigel';
-    setUrl(uid);
+    if (updateUrl) setUrl(uid);
 
     nextTick(() => {
       chatAreaRef.value?.scrollToBottom(true);
@@ -795,6 +796,26 @@ async function sendMessage() {
   await proceedSendMessage(text);
 }
 
+// Общий запрос для отправки, повтора и редактирования
+function buildPayload() {
+  const payload = {
+    model: state.model,
+    mode: state.currentMode,
+    messages: state.messages.map(m => ({
+      ...m,
+      content: m.role === 'assistant' ? m.content.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').trim() : m.content
+    })),
+    search: state.useSearch,
+    isAgent: state.useAgent,
+    chatUid: state.chatId,
+    chatTitle: chatTitle.value || 'Чат',
+    isTemp: state.isTemp,
+  };
+  if (state.temperature !== null) payload.temperature = state.temperature;
+  if (state.oldChatId) { payload.oldChatId = state.oldChatId; state.oldChatId = null; }
+  return payload;
+}
+
 async function proceedSendMessage(text) {
   if (isPreparingMessage) return;
   if (state.attachedFiles.length > 0 && !modelSupportsImages(state.model)) {
@@ -845,21 +866,7 @@ async function proceedSendMessage(text) {
 
   try {
     const isStream = MODELS[state.model]?.isStream ?? true;
-    const payload = {
-        model: state.model,
-        mode: state.currentMode,
-        messages: state.messages.map(m => ({
-          ...m,
-          content: m.role === 'assistant' ? m.content.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').trim() : m.content
-        })),
-        search: state.useSearch,
-        isAgent: state.useAgent,
-        chatUid: state.chatId,
-        chatTitle: chatTitle.value || 'Чат',
-        isTemp: state.isTemp,
-      };
-      if (state.temperature !== null) payload.temperature = state.temperature;
-      if (state.oldChatId) { payload.oldChatId = state.oldChatId; state.oldChatId = null; }
+    const payload = buildPayload();
       if (state.skipCacheNext || (currentUser.value && currentUser.value.cache === 0)) {
         payload.no_cache = true;
       }
@@ -879,7 +886,8 @@ async function proceedSendMessage(text) {
       const streamResult = await handleStream(res);
       streamingHtml.value = '';
       streamingToolStatus.value = '';
-      state.messages.push({ role: 'assistant', content: streamResult.text, cacheType: streamResult.cacheType });
+      // После «Стоп» оставляем то, что успело прийти; пустой ответ не показываем
+      if (streamResult.text.trim()) state.messages.push({ role: 'assistant', content: streamResult.text, cacheType: streamResult.cacheType });
       notifyIfHidden('NeuroChat', `Ответ от ${payload.model} готов!`);
       await reloadUser();
     } else {
@@ -990,6 +998,7 @@ async function onRetryMessage(idx) {
 }
 
 function onSaveEditMessage(idx, newText) {
+  if (state.isLoading) return;
   const msg = state.messages[idx];
   if (!msg || msg.role !== 'user') return;
   if (!newText || !newText.trim()) return;
@@ -1000,7 +1009,7 @@ function onSaveEditMessage(idx, newText) {
   setUrl(state.chatId);
 
   state.messages = state.messages.slice(0, idx);
-  state.messages.push({ role: 'user', content: newText.trim(), images: [] });
+  state.messages.push({ ...msg, content: newText.trim() });
   resendLast();
 }
 
@@ -1019,7 +1028,7 @@ async function resendLast() {
         confirmText: 'Всё равно отправить',
         onConfirm: async () => {
           confirmModal.value.isOpen = false;
-          await proceedResendLast();
+          await proceedResendLast(true);
           resolve();
         }
       };
@@ -1040,29 +1049,22 @@ async function proceedResendLast(forceNoCache = false) {
   streamingToolStatus.value = '';
 
   try {
-    const payload = {
-      model: state.model,
-      messages: state.messages,
-      search: state.useSearch,
-      isAgent: state.useAgent,
-      chatUid: state.chatId,
-      chatTitle: chatTitle.value || 'Чат',
-      isTemp: state.isTemp,
-    };
-    if (state.oldChatId) { payload.oldChatId = state.oldChatId; state.oldChatId = null; }
+    const payload = buildPayload();
     if (forceNoCache || (currentUser.value && currentUser.value.cache === 0)) payload.no_cache = true;
 
+    abortController = new AbortController();
     const isStream = MODELS[state.model]?.isStream ?? true;
 
     if (isStream) {
-      const res = await streamChat(payload);
+      const res = await streamChat(payload, abortController.signal);
       if (!res.ok) throw new Error(`Stream HTTP ${res.status}: ${res.statusText}`);
       const streamResult = await handleStream(res);
       streamingHtml.value = '';
       streamingToolStatus.value = '';
-      state.messages.push({ role: 'assistant', content: streamResult.text, cacheType: streamResult.cacheType });
+      // После «Стоп» оставляем то, что успело прийти; пустой ответ не показываем
+      if (streamResult.text.trim()) state.messages.push({ role: 'assistant', content: streamResult.text, cacheType: streamResult.cacheType });
     } else {
-      const data = await sendChat(payload);
+      const data = await sendChat(payload, abortController.signal);
       state.messages.push({ role: 'assistant', content: data.reply, cacheType: data.cache_type || null });
     }
     
@@ -1071,24 +1073,26 @@ async function proceedResendLast(forceNoCache = false) {
   } catch (e) {
     streamingHtml.value = '';
     streamingToolStatus.value = '';
-    state.messages.push({ role: 'assistant', content: `❌ Ошибка: ${e.message}` });
+    if (e.name !== 'AbortError') {
+      state.messages.push({ role: 'assistant', content: `❌ Ошибка: ${e.message}` });
+    }
   } finally {
+    abortController = null;
     state.isLoading = false;
-    import('vue').then(({ nextTick }) => {
-      nextTick(() => {
-        // chatAreaRef might be undefined here but it's fine for now
-      });
-    });
+    nextTick(() => chatAreaRef.value?.scrollToBottom());
   }
 }
 
 // ── Popstate (browser back/forward) ──────────────
 window.addEventListener('popstate', (e) => {
+  // Адрес уже сменил браузер: новую запись в историю не добавляем
+  isDownloadRoute.value = window.location.pathname.startsWith('/download');
+  if (isDownloadRoute.value) return;
   const uid = getChatIdFromUrl();
   if (uid) {
-    onSelectChat(uid);
+    onSelectChat(uid, false);
   } else {
-    newChat();
+    newChat(false, false);
   }
 });
 
@@ -1349,7 +1353,7 @@ onMounted(async () => {
       }
     } catch {}
   } else {
-    newChat();
+    newChat(false, false);
     await loadHistory();
   }
 
@@ -1375,7 +1379,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   document.removeEventListener('touchstart', onTouchStart);
   document.removeEventListener('touchend', onTouchEnd);
-  window.removeEventListener('keydown', handleGlobalKeydown);
   if (notificationPollInterval) {
     clearInterval(notificationPollInterval);
   }

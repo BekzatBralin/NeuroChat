@@ -127,6 +127,16 @@
               </label>
             </div>
 
+            <!-- Mode -->
+            <div v-if="MODES_ENABLED" class="tools-separator"></div>
+            <div v-if="MODES_ENABLED" class="tools-label">Режим ответа</div>
+            <div v-if="MODES_ENABLED" class="tools-item" @click.stop>
+              <select class="form-input" v-model.number="currentMode" title="Режим ответа" style="width:100%;">
+                <option :value="0">Без режима</option>
+                <option v-for="(m, slot) in userModes" :key="slot" :value="Number(slot)">{{ m.name }}</option>
+              </select>
+            </div>
+
             <!-- Temperature -->
             <div class="tools-separator"></div>
             <div class="tools-label">Температура</div>
@@ -216,8 +226,8 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { MODELS, addToast } from '../services/config.js';
-import { uploadSTT } from '../services/api.js';
+import { MODELS, MODES_ENABLED, addToast } from '../services/config.js';
+import { uploadSTT, fetchUserModes } from '../services/api.js';
 import { Capacitor } from '@capacitor/core';
 import { VoiceRecorder } from 'capacitor-voice-recorder';
 
@@ -237,6 +247,8 @@ const emit = defineEmits([
 ]);
 
 const messageText = defineModel('messageText', { type: String, default: '' });
+const currentMode = defineModel('currentMode', { type: Number, default: 0 });
+const userModes = ref({});
 
 import { watch, nextTick } from 'vue';
 
@@ -305,6 +317,9 @@ function toggleModelDropdown() {
 function toggleTools() {
   showTools.value = !showTools.value;
   showModelDropdown.value = false;
+  if (MODES_ENABLED && showTools.value) {
+    fetchUserModes().then(m => { userModes.value = m; }).catch(() => {});
+  }
 }
 
 function onTemperatureChange(e) {
@@ -444,7 +459,7 @@ async function toggleRecording() {
             }
           } catch (e) {
             console.error('STT upload error:', e);
-            addToast('Ошибка распознавания голоса', 'error');
+            addToast(e.message || 'Ошибка распознавания голоса', 'error');
           }
         }
       } catch (e) {
@@ -512,7 +527,7 @@ async function toggleRecording() {
             }
           } catch (e) {
             console.error('STT upload error:', e);
-            addToast('Ошибка распознавания голоса', 'error');
+            addToast(e.message || 'Ошибка распознавания голоса', 'error');
           }
         };
 

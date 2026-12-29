@@ -46,7 +46,9 @@ export async function playTTS(text, voice, role = null) {
         throw new Error(`TTS Error: ${res.status} ${errorText}`);
     }
     
-    return res.json();
+    const data = await res.json();
+    if (data?.error) throw new Error(data.error);
+    return data;
 }
 
 export async function streamChat(payload, signal = null) {
@@ -105,6 +107,7 @@ export async function uploadSTT(file) {
     let data = null;
     try { data = rawBody ? JSON.parse(rawBody) : null; } catch { data = null; }
     if (data?.error) throw new Error(data.error);
+    if (!data) throw new Error(`Ошибка распознавания (HTTP ${res.status})`);
     return data;
 }
 
@@ -174,6 +177,11 @@ export async function sendFcmToken(token) {
 
 export async function removeChatFromProject(uid, projectId) {
     return postJSON(PATHS.history, { action: 'remove-from-project', uid, project_id: projectId });
+}
+
+export async function fetchUserModes() {
+    const data = await getJSON('/api/settings.php');
+    return data.userModes || {};
 }
 
 export async function fetchModels() {

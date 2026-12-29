@@ -2952,6 +2952,28 @@ select.form-input option {
 .app.global-bg .input-box { background: rgba(30, 30, 30, 0.5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
 /* Tool Use Block Styling */
+.activity-block {
+    margin: 8px 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-2);
+    overflow: hidden;
+}
+.activity-summary {
+    padding: 8px 12px;
+    background: var(--bg-3);
+    color: var(--text-3);
+    cursor: pointer;
+    font-size: 12px;
+    user-select: none;
+}
+.activity-summary:hover { background: var(--bg-4); color: var(--text-2); }
+.activity-content { padding: 4px 12px 10px; border-top: 1px solid var(--border); }
+.activity-thought { padding: 10px 2px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.activity-thought + .activity-thought { border-top: 1px solid var(--border); }
+.activity-step-label { color: var(--text-3); font-size: 12px; margin-bottom: 4px; }
+.activity-thought > :last-child { margin-bottom: 0; }
+.activity-content .tool-use-block { margin: 6px 0; }
 .tool-use-block {
     margin: 12px 0;
     border: 1px solid var(--border);

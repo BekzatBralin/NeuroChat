@@ -36,10 +36,6 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
             Скачать NeuroChat.exe
           </a>
-          <a href="#" class="btn-download secondary" target="_blank">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            Скачать через Google Drive
-          </a>
         </div>
       </div>
 
@@ -49,21 +45,17 @@
           <p class="desc">Быстрый консольный клиент (TUI) для гиков и любителей терминала.</p>
         </div>
         <div class="guide-box">
-          <h3>Быстрый запуск</h3>
-          <ol>
-            <li>Скачайте <code>neurochat-cli.exe</code> по кнопке ниже.</li>
-            <li>Откройте терминал (PowerShell или CMD) в папке с файлом.</li>
-            <li>Запустите программу: <code>.\neurochat-cli.exe</code></li>
-          </ol>
+          <h3>Быстрая установка</h3>
+          <p style="margin-bottom: 8px; font-size: 14px; color: var(--text);">Откройте PowerShell и выполните следующую команду:</p>
+          <div style="background: var(--bg-hover); padding: 12px; border-radius: 6px; font-family: monospace; font-size: 13px; color: var(--text); user-select: all; overflow-x: auto; white-space: nowrap; margin-bottom: 8px;">
+            irm https://ai.bralin.kz/downloads/install.ps1 | iex
+          </div>
+          <p style="font-size: 13px; color: var(--text-muted); margin: 0;">Скрипт автоматически скачает клиент и добавит его в PATH.</p>
         </div>
         <div class="download-action" style="gap: 12px; flex-wrap: wrap;">
           <a href="/downloads/neurochat-cli.exe" class="btn-download" download>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
             Скачать neurochat-cli.exe
-          </a>
-          <a href="#" class="btn-download secondary" target="_blank">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            Скачать через Google Drive
           </a>
         </div>
       </div>
@@ -92,10 +84,6 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
             Скачать NeuroChat.apk
           </a>
-          <a href="#" class="btn-download secondary" target="_blank">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            Скачать через Google Drive
-          </a>
         </div>
       </div>
     </div>
@@ -122,7 +110,6 @@
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
               <a href="/downloads/NeuroChat.AppImage" class="btn-download sm" style="justify-content: center;" download>Скачать .AppImage</a>
-              <a href="#" class="btn-download sm secondary" style="justify-content: center;" target="_blank">Google Drive</a>
             </div>
           </div>
 
@@ -138,8 +125,7 @@
               </ol>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <a href="/downloads/neurochat.pacman" class="btn-download sm" style="justify-content: center;" download>Скачать .pacman</a>
-              <a href="#" class="btn-download sm secondary" style="justify-content: center;" target="_blank">Google Drive</a>
+              <span class="btn-download sm secondary" style="justify-content: center; opacity: .55; cursor: default;">Скоро · пока используйте AppImage</span>
             </div>
           </div>
 
@@ -155,8 +141,7 @@
               </ol>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <a href="/downloads/neurochat.deb" class="btn-download sm" style="justify-content: center;" download>Скачать .deb</a>
-              <a href="#" class="btn-download sm secondary" style="justify-content: center;" target="_blank">Google Drive</a>
+              <span class="btn-download sm secondary" style="justify-content: center; opacity: .55; cursor: default;">Скоро · пока используйте AppImage</span>
             </div>
           </div>
 
@@ -165,15 +150,14 @@
             <h3>Terminal CLI (TUI)</h3>
             <p class="subdesc">Консольный клиент NeuroChat для гиков. Быстро, стильно, прямо в терминале.</p>
             <div class="guide-box small" style="margin-top: auto;">
-              <ol>
-                <li>Скачайте бинарник.</li>
-                <li><code>chmod +x neurochat-cli-linux</code></li>
-                <li>Запустите <code>./neurochat-cli-linux</code></li>
-              </ol>
+              <p style="margin: 0 0 8px 0; font-size: 13px; color: var(--text);">Быстрая установка (Terminal):</p>
+              <div style="background: var(--bg-hover); padding: 8px; border-radius: 6px; font-size: 12px; font-family: monospace; color: var(--text); overflow-x: auto; white-space: nowrap; user-select: all;">
+                curl -sSL https://ai.bralin.kz/downloads/install.sh | bash
+              </div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <a href="/downloads/neurochat-cli-linux" class="btn-download sm" style="justify-content: center;" download>Скачать бинарник</a>
-              <a href="#" class="btn-download sm secondary" style="justify-content: center;" target="_blank">Google Drive</a>
+              <a href="/downloads/install.sh" class="btn-download sm" style="justify-content: center;" download>Скачать скрипт (.sh)</a>
+              <a href="/downloads/neurochat-cli-linux" class="btn-download sm secondary" style="justify-content: center;" download>Скачать бинарник</a>
             </div>
           </div>
         </div>

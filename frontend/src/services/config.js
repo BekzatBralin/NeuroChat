@@ -48,6 +48,9 @@ export const NVL_MODELS = [
     'imagine', 'nebula_lite', 'lyria', 'lyria_lite', 'imagine_gemini'
 ];
 
+// Режимы ответа временно скрыты: сначала решить, нужны ли они рядом с агентом и скиллами
+export const MODES_ENABLED = false;
+
 export const state = reactive({
     model:              localStorage.getItem('selectedModel') || 'rigel',
     useSearch:          Number(localStorage.getItem('searchActive')) === 1 ? (Number(localStorage.getItem('defaultSearchMode')) || 3) : 0,
@@ -63,6 +66,7 @@ export const state = reactive({
     currentProjectName: '',
     isTemp:             false,
     temperature:        0.7,
+    currentMode:        0,
     toasts:             [],
     notificationsEnabled: true,
 });

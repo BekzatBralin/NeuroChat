@@ -109,27 +109,60 @@ export function renderMarkdown(input) {
   if (!input) return '';
   let text = String(input).replace(/\r\n/g, '\n');
 
-  // Join thought sections separated only by a tool call, then hide old XML calls.
-  text = text.replace(/<\/think>[\s\n]*(?:<tool_call>[\s\S]*?<\/tool_call>)?[\s\n]*<think>/g, '\n\n');
+  // Legacy calls are not displayed; current tool_use blocks remain visible.
   text = text.replace(/<tool_call>[\s\S]*?<\/tool_call>/g, '');
 
   let html = '';
   let lastIndex = 0;
-  const thinkRegex = /<think>([\s\S]*?)(?:<\/think>|$)/g;
-  let match;
+  let activity = [];
+  let thoughts = 0;
+  let tools = 0;
+  let streaming = false;
+  const activityRegex = /<think>([\s\S]*?)(<\/think>|$)|<tool_use>([\s\S]*?)(<\/tool_use>|$)/g;
 
-  while ((match = thinkRegex.exec(text)) !== null) {
-    html += formatMd(text.slice(lastIndex, match.index));
-    const content = formatMd(match[1].trim());
-    const closed = match[0].endsWith('</think>');
-    html += `<details class="think-block"${closed ? '' : ' open'}>
-      <summary class="think-summary${closed ? '' : ' pulse'}">${closed ? '💭 Размышления' : '💭 Размышляю...'}</summary>
-      <div class="think-content">${content}</div>
+  function flushActivity() {
+    if (!activity.length) return;
+    const labels = [];
+    if (thoughts) labels.push(`${thoughts} ${thoughts === 1 ? 'размышление' : 'размышлений'}`);
+    if (tools) labels.push(`${tools} ${tools === 1 ? 'инструмент' : 'инструментов'}`);
+    const title = streaming ? 'Работаю...' : `Ход работы · ${labels.join(' · ')}`;
+    html += `<details class="activity-block"${streaming ? ' open' : ''}>
+      <summary class="activity-summary${streaming ? ' pulse' : ''}">${escapeHtml(title)}</summary>
+      <div class="activity-content">${activity.join('')}</div>
     </details>`;
-    lastIndex = thinkRegex.lastIndex;
+    activity = [];
+    thoughts = 0;
+    tools = 0;
+    streaming = false;
   }
 
-  html += formatMd(text.slice(lastIndex));
+  let match;
+
+  while ((match = activityRegex.exec(text)) !== null) {
+    const between = text.slice(lastIndex, match.index);
+    if (between.trim()) {
+      flushActivity();
+      html += formatMd(between);
+    }
+    if (match[0].startsWith('<think>')) {
+      thoughts++;
+      streaming ||= match[2] !== '</think>';
+      activity.push(`<div class="activity-thought"><div class="activity-step-label">💭 Размышления</div>${formatMd(match[1].trim())}</div>`);
+    } else if (match[4] === '</tool_use>') {
+      tools++;
+      activity.push(renderToolUse(match[3]));
+    } else {
+      // Do not show a partial JSON call while it is streaming.
+      streaming = true;
+    }
+    lastIndex = activityRegex.lastIndex;
+  }
+
+  const remainder = text.slice(lastIndex);
+  if (remainder.trim()) flushActivity();
+  else if (remainder.includes('<tool_use>')) streaming = true;
+  if (remainder.trim()) html += formatMd(remainder);
+  flushActivity();
   return DOMPurify.sanitize(html, {
     ADD_TAGS: ['details', 'summary', 'audio', 'source'],
     ADD_ATTR: ['target', 'download', 'controls', 'data-code', 'data-ext', 'rel'],
